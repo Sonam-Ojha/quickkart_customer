@@ -156,7 +156,7 @@ export default function OrderTrackingPage() {
 
   const isCancelled = order.status === 'cancelled'
   const stepIdx     = isCancelled ? -1 : (STEP_INDEX[order.status] ?? 0)
-  const canCancel   = ['pending', 'confirmed'].includes(order.status)
+  const canCancel   = ['pending', 'confirmed', 'preparing'].includes(order.status)
   const eta         = ETA[order.status] ?? ''
   const rider       = order.rider
   const address     = order.address

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Phone, ArrowRight, AlertCircle, ShieldCheck } from 'lucide-react'
+import { Phone, ArrowRight, AlertCircle, ShieldCheck, User } from 'lucide-react'
 import api from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 
@@ -12,12 +12,15 @@ export default function LoginPage() {
   const setAuth        = useAuthStore(s => s.setAuth)
 
   const [mobile, setMobile]   = useState('')
-  const [step, setStep]       = useState<'mobile' | 'otp'>('mobile')
+  const [step, setStep]       = useState<'mobile' | 'otp' | 'name'>('mobile')
   const [otp, setOtp]         = useState('')
+  const [name, setName]       = useState('')
   const [sending, setSending] = useState(false)
   const [verifying, setVerifying] = useState(false)
+  const [savingName, setSavingName] = useState(false)
   const [error, setError]     = useState('')
   const [devOtp, setDevOtp]   = useState<string | null>(null)
+  const [pendingAuth, setPendingAuth] = useState<{ user: any; token: string } | null>(null)
 
   const sendOtp = async () => {
     if (mobile.length !== 10) { setError('Enter a valid 10-digit mobile number'); return }
@@ -36,11 +39,33 @@ export default function LoginPage() {
     setVerifying(true); setError('')
     try {
       const { data } = await api.post('/auth/otp-login', { mobile, otp })
-      setAuth(data.user, data.token)
-      navigate(redirectTo)
+      if (data.isNewUser || !data.user?.name) {
+        // New user — collect name before logging in
+        setPendingAuth({ user: data.user, token: data.token })
+        setStep('name')
+      } else {
+        setAuth(data.user, data.token)
+        navigate(redirectTo)
+      }
     } catch (e: any) {
       setError(e?.response?.data?.message ?? 'Invalid OTP')
     } finally { setVerifying(false) }
+  }
+
+  const saveName = async () => {
+    const trimmed = name.trim()
+    if (!trimmed) { setError('Please enter your name'); return }
+    if (!pendingAuth) return
+    setSavingName(true); setError('')
+    try {
+      await api.put('/profile', { name: trimmed }, {
+        headers: { Authorization: `Bearer ${pendingAuth.token}` },
+      })
+      setAuth({ ...pendingAuth.user, name: trimmed }, pendingAuth.token)
+      navigate(redirectTo)
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'Failed to save name')
+    } finally { setSavingName(false) }
   }
 
   return (
@@ -54,24 +79,33 @@ export default function LoginPage() {
             <span className="font-inter font-black text-4xl text-deepTeal">pats</span>
           </Link>
           <p className="font-jakarta text-textSecondary text-sm mt-2">
-            {step === 'mobile' ? 'Enter your mobile number to continue' : `OTP sent to +91 ${mobile}`}
+            {step === 'mobile' ? 'Enter your mobile number to continue'
+            : step === 'otp'   ? `OTP sent to +91 ${mobile}`
+            :                    'One last step!'}
           </p>
         </div>
 
         {/* Card */}
         <div className="bg-white rounded-2xl border border-border shadow-sm p-6 space-y-4">
 
-          {/* Shield icon */}
+          {/* Header icon */}
           <div className="flex items-center gap-3 pb-1">
             <div className="w-10 h-10 rounded-xl bg-orangeTint flex items-center justify-center shrink-0">
-              <ShieldCheck size={20} className="text-primaryOrange" />
+              {step === 'name'
+                ? <User size={20} className="text-primaryOrange" />
+                : <ShieldCheck size={20} className="text-primaryOrange" />
+              }
             </div>
             <div>
               <p className="font-inter font-bold text-ink text-base leading-tight">
-                {step === 'mobile' ? 'Login with OTP' : 'Enter OTP'}
+                {step === 'mobile' ? 'Login with OTP'
+                : step === 'otp'   ? 'Enter OTP'
+                :                    'What\'s your name?'}
               </p>
               <p className="font-jakarta text-xs text-muted mt-0.5">
-                {step === 'mobile' ? 'No password needed' : 'Check your SMS'}
+                {step === 'mobile' ? 'No password needed'
+                : step === 'otp'   ? 'Check your SMS'
+                :                    'Help us personalise your experience'}
               </p>
             </div>
           </div>
@@ -82,7 +116,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          {step === 'mobile' ? (
+          {step === 'mobile' && (
             <>
               <div className="relative">
                 <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
@@ -112,7 +146,9 @@ export default function LoginPage() {
                 }
               </button>
             </>
-          ) : (
+          )}
+
+          {step === 'otp' && (
             <>
               {devOtp && (
                 <div className="flex items-center gap-3 p-3 bg-amber-50 border border-amber-200 rounded-xl">
@@ -159,6 +195,30 @@ export default function LoginPage() {
                   Resend OTP
                 </button>
               </div>
+            </>
+          )}
+
+          {step === 'name' && (
+            <>
+              <input
+                type="text"
+                value={name}
+                onChange={e => { setName(e.target.value); setError('') }}
+                onKeyDown={e => e.key === 'Enter' && saveName()}
+                placeholder="Enter your full name"
+                autoFocus
+                className="w-full h-12 bg-inputFill border border-border rounded-btn px-4 font-jakarta text-sm text-ink placeholder:text-muted outline-none focus:border-primaryOrange focus:bg-white transition-all"
+              />
+              <button
+                onClick={saveName}
+                disabled={savingName || !name.trim()}
+                className="w-full h-12 bg-primaryOrange hover:bg-orangeDark text-white font-inter font-bold text-base rounded-btn flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+              >
+                {savingName
+                  ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  : <>Continue <ArrowRight size={16} /></>
+                }
+              </button>
             </>
           )}
         </div>

@@ -142,7 +142,10 @@ export default function CheckoutPage() {
 
   const placeOrderCod = async () => {
     setPlacing(true); setError('')
-    try { await placeOrder() }
+    try {
+      await new Promise(r => setTimeout(r, 3500))
+      await placeOrder()
+    }
     catch (e: any) { setError(e?.response?.data?.message ?? 'Order failed. Try again.') }
     finally { setPlacing(false) }
   }
@@ -414,7 +417,7 @@ export default function CheckoutPage() {
         <button onClick={handlePay} disabled={placing}
           className="w-full h-14 bg-primaryOrange text-white rounded-btn shadow-cta font-inter font-bold text-base hover:bg-orangeDark transition-colors flex items-center justify-between px-6 disabled:opacity-60">
           {placing ? (
-            <span className="flex items-center gap-2 mx-auto"><Loader2 size={20} className="animate-spin" /> Processing…</span>
+            <span className="flex items-center gap-2 mx-auto"><Loader2 size={20} className="animate-spin" /> Placing your order…</span>
           ) : (
             <>
               <span>{payMethod === 'cod' ? 'Place Order (COD)' : 'Pay & Place Order'}</span>
