@@ -15,6 +15,7 @@ export default function LoginPage() {
   const [step, setStep]       = useState<'mobile' | 'otp' | 'name'>('mobile')
   const [otp, setOtp]         = useState('')
   const [name, setName]       = useState('')
+  const [email, setEmail]     = useState('')
   const [sending, setSending] = useState(false)
   const [verifying, setVerifying] = useState(false)
   const [savingName, setSavingName] = useState(false)
@@ -39,9 +40,11 @@ export default function LoginPage() {
     setVerifying(true); setError('')
     try {
       const { data } = await api.post('/auth/otp-login', { mobile, otp })
-      if (data.isNewUser || !data.user?.name) {
-        // New user — collect name before logging in
+      if (data.isNewUser || !data.user?.name || !data.user?.email) {
+        // Name and email are both required, so anyone missing either finishes here.
         setPendingAuth({ user: data.user, token: data.token })
+        setName(data.user?.name ?? '')
+        setEmail(data.user?.email ?? '')
         setStep('name')
       } else {
         setAuth(data.user, data.token)
@@ -53,18 +56,21 @@ export default function LoginPage() {
   }
 
   const saveName = async () => {
-    const trimmed = name.trim()
+    const trimmed    = name.trim()
+    const cleanEmail = email.trim().toLowerCase()
     if (!trimmed) { setError('Please enter your name'); return }
+    if (!cleanEmail) { setError('Please enter your email'); return }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) { setError('Enter a valid email address'); return }
     if (!pendingAuth) return
     setSavingName(true); setError('')
     try {
-      await api.put('/profile', { name: trimmed }, {
+      await api.put('/profile', { name: trimmed, email: cleanEmail }, {
         headers: { Authorization: `Bearer ${pendingAuth.token}` },
       })
-      setAuth({ ...pendingAuth.user, name: trimmed }, pendingAuth.token)
+      setAuth({ ...pendingAuth.user, name: trimmed, email: cleanEmail }, pendingAuth.token)
       navigate(redirectTo)
     } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'Failed to save name')
+      setError(e?.response?.data?.message ?? 'Failed to save your details')
     } finally { setSavingName(false) }
   }
 
@@ -100,12 +106,12 @@ export default function LoginPage() {
               <p className="font-inter font-bold text-ink text-base leading-tight">
                 {step === 'mobile' ? 'Login with OTP'
                 : step === 'otp'   ? 'Enter OTP'
-                :                    'What\'s your name?'}
+                :                    'A few details'}
               </p>
               <p className="font-jakarta text-xs text-muted mt-0.5">
                 {step === 'mobile' ? 'No password needed'
                 : step === 'otp'   ? 'Check your SMS'
-                :                    'Help us personalise your experience'}
+                :                    'We send order updates and bills to your email'}
               </p>
             </div>
           </div>
@@ -204,14 +210,23 @@ export default function LoginPage() {
                 type="text"
                 value={name}
                 onChange={e => { setName(e.target.value); setError('') }}
-                onKeyDown={e => e.key === 'Enter' && saveName()}
                 placeholder="Enter your full name"
                 autoFocus
                 className="w-full h-12 bg-inputFill border border-border rounded-btn px-4 font-jakarta text-sm text-ink placeholder:text-muted outline-none focus:border-primaryOrange focus:bg-white transition-all"
               />
+              <input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                onChange={e => { setEmail(e.target.value); setError('') }}
+                onKeyDown={e => e.key === 'Enter' && saveName()}
+                placeholder="Enter your email address"
+                className="w-full h-12 bg-inputFill border border-border rounded-btn px-4 font-jakarta text-sm text-ink placeholder:text-muted outline-none focus:border-primaryOrange focus:bg-white transition-all"
+              />
               <button
                 onClick={saveName}
-                disabled={savingName || !name.trim()}
+                disabled={savingName || !name.trim() || !email.trim()}
                 className="w-full h-12 bg-primaryOrange hover:bg-orangeDark text-white font-inter font-bold text-base rounded-btn flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
                 {savingName

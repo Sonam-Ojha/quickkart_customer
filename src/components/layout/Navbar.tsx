@@ -29,7 +29,28 @@ export default function Navbar() {
   const [focused, setFocused]     = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const inputRef  = useRef<HTMLInputElement>(null)
+  const profileRef = useRef<HTMLDivElement>(null)
   const festival  = useFestivalTheme()
+
+  // Close the profile menu on a tap anywhere outside it, or on Escape.
+  // `pointerdown` covers both mouse and touch, and fires before any click
+  // handler inside the menu, so picking an item still works.
+  useEffect(() => {
+    if (!profileOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!profileRef.current?.contains(e.target as Node)) setProfileOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setProfileOpen(false) }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [profileOpen])
+
+  // A menu left open across a page change looks stuck.
+  useEffect(() => { setProfileOpen(false) }, [location.pathname])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -151,7 +172,7 @@ export default function Navbar() {
 
             {/* Login / Profile */}
             {user ? (
-              <div className="relative">
+              <div className="relative" ref={profileRef}>
                 <button
                   onClick={() => setProfileOpen(p => !p)}
                   className="flex items-center gap-2 h-10 px-2.5 lg:px-4 rounded-btn border border-border font-inter font-semibold text-sm text-ink hover:border-primaryOrange transition-all"

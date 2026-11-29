@@ -134,10 +134,10 @@ function CategoryDetail({ categoryId }: { categoryId: number }) {
                   }`}
                 >
                   <span className={`w-11 h-11 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center overflow-hidden transition-transform ${
-                    active ? 'bg-orangeTint scale-105' : 'bg-inputFill'
+                    active ? 'bg-[#FFF7ED] ring-2 ring-primaryOrange scale-105' : 'bg-[#FFF7ED]'
                   }`}>
                     {sub.imageUrl
-                      ? <img src={sub.imageUrl} alt="" className="w-full h-full object-contain p-1 mix-blend-multiply" />
+                      ? <img src={sub.imageUrl} alt="" className="w-full h-full object-contain p-1" />
                       : <span className="text-2xl leading-none">{sub.icon || '🛒'}</span>
                     }
                   </span>
