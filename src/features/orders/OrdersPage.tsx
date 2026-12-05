@@ -14,10 +14,25 @@ const STATUS_META: Record<string, { label: string; color: string; icon: React.Re
   cancelled:        { label: 'Cancelled',         color: 'text-red-500 bg-red-50',        icon: <XCircle size={13} /> },
 }
 
+interface OrderSummary {
+  id: number
+  status: string
+  total: number
+  created_at?: string
+  createdAt?: string
+  orderType?: string
+  items?: { itemName?: string | null; product?: { name: string } | null }[]
+  printJob?: { files?: { name: string }[] } | null
+}
+
+const orderDateFormat = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
+})
+
 export default function OrdersPage() {
   const token       = useAuthStore((s) => s.token)
   const hasHydrated = useAuthStore((s) => s._hasHydrated)
-  const [orders, setOrders]   = useState<any[]>([])
+  const [orders, setOrders]   = useState<OrderSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState('')
 
@@ -25,7 +40,7 @@ export default function OrdersPage() {
     if (!token) { setLoading(false); return }
     setLoading(true)
     setError('')
-    api.get('/orders')
+    api.get<OrderSummary[]>('/orders')
       .then((r) => setOrders(r.data))
       .catch((err) => {
         if (err?.response?.status === 401) return // interceptor auto-logs out
@@ -90,26 +105,33 @@ export default function OrdersPage() {
     <div className="max-w-2xl mx-auto px-4 py-6">
       <h1 className="font-inter font-bold text-ink text-2xl mb-5">My Orders</h1>
       <div className="space-y-3">
-        {orders.map((order: any) => {
+        {orders.map((order) => {
           const meta = STATUS_META[order.status] ?? STATUS_META.pending
-          const itemNames = order.items?.slice(0, 2).map((i: any) => i.product?.name ?? 'Item').join(', ')
-          const more = (order.items?.length ?? 0) - 2
+          const names = order.orderType === 'print'
+            ? (order.printJob?.files ?? []).map(file => file.name || 'Document')
+            : (order.items ?? []).map(item => item.itemName || item.product?.name || 'Item')
+          const itemSummary = names.slice(0, 2).join(', ') || (order.orderType === 'print' ? 'Print order' : 'Item details unavailable')
+          const more = names.length - 2
+          const date = new Date(order.created_at ?? order.createdAt ?? '')
           return (
             <Link key={order.id} to={`/orders/${order.id}`}
               className="block bg-white rounded-2xl border border-border p-4 hover:border-primaryOrange/40 hover:shadow-sm transition-all">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1.5">
+                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                    <span className="font-inter text-sm font-semibold text-ink">Order #{order.id}</span>
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-inter font-semibold ${meta.color}`}>
                       {meta.icon} {meta.label}
                     </span>
                   </div>
                   <p className="font-jakarta text-muted text-xs truncate">
-                    {itemNames}{more > 0 ? ` +${more} more` : ''}
+                    {itemSummary}{more > 0 ? ` +${more} more` : ''}
                   </p>
-                  <p className="font-jakarta text-xs text-muted mt-1">
-                    {order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
-                  </p>
+                  {Number.isFinite(date.getTime()) && (
+                    <time dateTime={date.toISOString()} className="block font-jakarta text-xs text-muted mt-1">
+                      {orderDateFormat.format(date)}
+                    </time>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="font-inter font-bold text-ink text-base">₹{order.total}</span>
