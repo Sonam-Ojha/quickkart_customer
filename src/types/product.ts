@@ -5,6 +5,7 @@ export interface Product {
   price: number
   originalPrice: number
   img: string
+  images?: string[]
   badge?: 'bestseller' | 'deal' | 'fresh' | 'new'
   category?: string
   subcategory?: string

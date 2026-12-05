@@ -35,6 +35,7 @@ const CAT_BG: Record<string, string> = {
 
 interface Props {
   src: string
+  images?: string[]
   alt: string
   category?: string
   className?: string
@@ -43,25 +44,30 @@ interface Props {
   onClick?: () => void
 }
 
-export default function ProductImage({ src, alt, category = '', className = '', imgClassName = '', emojiSize = 'text-4xl', onClick }: Props) {
-  const [failed, setFailed] = useState(false)
+export default function ProductImage({ src, images, ...props }: Props) {
+  const sources = [...new Set([src, ...(images ?? [])].filter(Boolean))]
+  return <ProductArtwork key={JSON.stringify(sources)} {...props} sources={sources} />
+}
+
+function ProductArtwork({ sources, alt, category = '', className = '', imgClassName = '', emojiSize = 'text-4xl', onClick }: Omit<Props, 'src' | 'images'> & { sources: string[] }) {
+  const [sourceIndex, setSourceIndex] = useState(0)
   const emoji = CAT_EMOJI[category] ?? '🛍️'
   const bg    = CAT_BG[category] ?? '#F5F5F4'
-  const showImg = src && !failed
+  const src = sources[sourceIndex]
 
   return (
     <div
       className={`flex items-center justify-center overflow-hidden ${className}`}
-      style={{ background: showImg ? undefined : bg }}
+      style={{ background: src ? undefined : bg }}
       onClick={onClick}
     >
-      {showImg ? (
+      {src ? (
         <img
           src={src}
           alt={alt}
           className={`w-full h-full object-contain ${imgClassName}`}
           loading="lazy"
-          onError={() => setFailed(true)}
+          onError={() => setSourceIndex(sourceIndex + 1)}
         />
       ) : (
         <span className={`${emojiSize} leading-none select-none`}>{emoji}</span>

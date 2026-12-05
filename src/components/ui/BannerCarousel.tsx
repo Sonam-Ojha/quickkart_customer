@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import api from '@/lib/api'
 import type { Banner } from '@/types/product'
 
 interface Props {
@@ -7,11 +8,54 @@ interface Props {
   desktop?: boolean
 }
 
+function resolveBannerUrl(src: string) {
+  if (!src) return ''
+  const apiOrigin = new URL(api.defaults.baseURL ?? '', window.location.origin).origin
+  let url: URL
+  try {
+    url = new URL(src, apiOrigin)
+  } catch {
+    return ''
+  }
+  if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && url.pathname.startsWith('/uploads/')) {
+    return new URL(url.pathname + url.search, apiOrigin).href
+  }
+  return url.href
+}
+
+function BannerArtwork({ desktopSrc, mobileSrc, title }: { desktopSrc: string; mobileSrc: string; title: string }) {
+  const mobileMedia = '(max-width: 639px)'
+  const [useMobile, setUseMobile] = useState(Boolean(mobileSrc && mobileSrc !== desktopSrc))
+  const [failed, setFailed] = useState(false)
+
+  if (failed) return null
+
+  return (
+    <picture>
+      {useMobile && <source media={mobileMedia} srcSet={mobileSrc} />}
+      <img
+        src={desktopSrc || mobileSrc}
+        alt={title}
+        className={`absolute inset-0 w-full h-full ${mobileSrc && !useMobile ? 'object-contain sm:object-cover' : 'object-cover'}`}
+        loading="lazy"
+        onError={() => {
+          if (useMobile && desktopSrc && window.matchMedia(mobileMedia).matches) {
+            setUseMobile(false)
+          } else {
+            setFailed(true)
+          }
+        }}
+      />
+    </picture>
+  )
+}
+
 export default function BannerCarousel({ banners, desktop }: Props) {
   const [active, setActive] = useState(0)
   const navigate = useNavigate()
 
   useEffect(() => {
+    if (banners.length < 2) return
     const id = setInterval(() => setActive((a) => (a + 1) % banners.length), 4000)
     return () => clearInterval(id)
   }, [banners.length])
@@ -21,10 +65,12 @@ export default function BannerCarousel({ banners, desktop }: Props) {
       {/* Slides */}
       <div
         className="flex transition-transform duration-500 ease-in-out"
-        style={{ transform: `translateX(-${active * 100}%)` }}
+        style={{ transform: `translateX(-${(active % (banners.length || 1)) * 100}%)` }}
       >
         {banners.map((b) => {
           const hasText = !!(b.title || b.subtitle)
+          const desktopSrc = resolveBannerUrl(b.img)
+          const mobileSrc = resolveBannerUrl(b.mobileImg ?? '')
           return (
             <div
               key={b.id}
@@ -39,16 +85,14 @@ export default function BannerCarousel({ banners, desktop }: Props) {
               style={{ background: hasText ? (b.bgColor || '#1e293b') : 'transparent' }}
             >
               {/* Banner image — full cover for direct-image banners, blended for customized ones */}
-              <picture>
-                {b.mobileImg && <source media="(max-width: 639px)" srcSet={b.mobileImg} />}
-                <img
-                  src={b.img}
-                  alt={b.title || ''}
-                  className="absolute inset-0 w-full h-full object-cover"
-                  loading="lazy"
-                  onError={(e) => { e.currentTarget.style.display = 'none' }}
+              {(desktopSrc || mobileSrc) && (
+                <BannerArtwork
+                  key={JSON.stringify([desktopSrc, mobileSrc])}
+                  desktopSrc={desktopSrc}
+                  mobileSrc={mobileSrc}
+                  title={b.title || ''}
                 />
-              </picture>
+              )}
               {/* Gradient overlay only when there is text to show */}
               {hasText && (
                 <div

@@ -63,6 +63,7 @@ export default function BuyAgainPage() {
               <div key={item.id} className="bg-cardSurface rounded-card border border-border p-3 flex gap-3 items-center">
                 <ProductImage
                   src={item.img}
+                  images={item.images}
                   alt={item.name}
                   category={item.category}
                   className="w-16 h-16 rounded-lg shrink-0"

@@ -45,14 +45,7 @@ const STEP_INDEX: Record<string, number> = {
   pending: 0, confirmed: 1, preparing: 2, out_for_delivery: 3, delivered: 4,
 }
 
-const ETA: Record<string, string> = {
-  pending:          '~25 mins',
-  confirmed:        '~20 mins',
-  preparing:        '~15 mins',
-  out_for_delivery: '~5 mins',
-  delivered:        'Delivered!',
-  cancelled:        '',
-}
+const DELIVERY_ESTIMATE_MINUTES = 25
 
 // ── Map auto-fit ──────────────────────────────────────────────────────────────
 
@@ -156,8 +149,13 @@ export default function OrderTrackingPage() {
 
   const isCancelled = order.status === 'cancelled'
   const stepIdx     = isCancelled ? -1 : (STEP_INDEX[order.status] ?? 0)
-  const canCancel   = ['pending', 'confirmed', 'preparing'].includes(order.status)
-  const eta         = ETA[order.status] ?? ''
+  const canCancel   = new Date(order.cancelAvailableUntil ?? 0).getTime() > Date.now()
+  const minutesRemaining = Math.ceil((new Date(order.created_at).getTime() - Date.now()) / 60000 + DELIVERY_ESTIMATE_MINUTES)
+  const showEta = (!order.orderType || order.orderType === 'grocery') && !isCancelled &&
+    order.status !== 'delivered' && minutesRemaining > 0
+  const items = order.items ?? []
+  const isPrintOrder = order.orderType === 'print'
+  const printFiles: { name: string; pages: number }[] = order.printJob?.files ?? []
   const rider       = order.rider
   const address     = order.address
 
@@ -198,8 +196,8 @@ export default function OrderTrackingPage() {
           <ArrowLeft size={18} className="text-ink" />
         </button>
         <div className="flex-1">
-          <p className="font-inter font-bold text-ink text-lg leading-none">Your Order</p>
-          {eta && <p className="font-jakarta text-xs text-muted mt-0.5">Estimated: {eta}</p>}
+          <p className="font-inter font-bold text-ink text-lg leading-none">Order #{order.id}</p>
+          {showEta && <p className="font-jakarta text-xs text-muted mt-0.5">Estimated: ~{minutesRemaining} mins</p>}
         </div>
         {canCancel && (
           <button onClick={() => { setShowCancel(true); setCancelError(''); setCancelReason('') }}
@@ -411,10 +409,19 @@ export default function OrderTrackingPage() {
       {/* Order items */}
       <div className="bg-white rounded-2xl border border-border p-4 mb-4">
         <p className="font-inter font-semibold text-xs text-muted uppercase tracking-wide mb-3">
-          Items ({order.items?.length ?? 0})
+          {isPrintOrder ? `Documents (${printFiles.length})` : items.length ? `Items (${items.length})` : 'Items'}
         </p>
         <div className="space-y-3">
-          {order.items?.map((item: any) => (
+          {isPrintOrder && printFiles.map((file, index) => (
+            <div key={index} className="flex justify-between gap-3 text-sm">
+              <span className="font-semibold text-ink truncate">{file.name}</span>
+              <span className="text-muted shrink-0">{file.pages} {file.pages === 1 ? 'page' : 'pages'}</span>
+            </div>
+          ))}
+          {(isPrintOrder ? !printFiles.length : !items.length) && (
+            <p className="text-sm text-muted">Order details are unavailable.</p>
+          )}
+          {!isPrintOrder && items.map((item: any) => (
             <div key={item.id} className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-inputFill flex items-center justify-center shrink-0 overflow-hidden">
                 {item.product?.imageUrl
@@ -427,7 +434,7 @@ export default function OrderTrackingPage() {
                 }
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-inter font-semibold text-ink text-sm truncate">{item.product?.name ?? 'Item'}</p>
+                <p className="font-inter font-semibold text-ink text-sm truncate">{item.itemName || item.product?.name || 'Item'}</p>
                 {item.product?.unit && <p className="font-jakarta text-xs text-muted">{item.product.unit}</p>}
               </div>
               <div className="text-right shrink-0">
@@ -458,7 +465,7 @@ export default function OrderTrackingPage() {
       </Link>
 
       {/* Cancel modal */}
-      {showCancel && (
+      {showCancel && canCancel && (
         <div className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center px-4 pb-4 sm:pb-0">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => !cancelling && setShowCancel(false)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md">

@@ -115,6 +115,7 @@ export default function CartPage() {
               <div key={item.id} className={`flex items-center gap-4 px-6 py-4 ${idx < itemList.length - 1 ? 'border-b border-border' : ''}`}>
                 <ProductImage
                   src={item.img}
+                  images={item.images}
                   alt={item.name}
                   category={item.category}
                   className="w-20 h-20 rounded-xl shrink-0 cursor-pointer"

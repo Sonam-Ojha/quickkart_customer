@@ -377,6 +377,7 @@ export default function CartDrawer() {
                   <div key={item.id} className={`flex items-center gap-3 px-4 py-3 ${idx < itemList.length - 1 ? 'border-b border-border' : ''}`}>
                     <ProductImage
                       src={item.img}
+                      images={item.images}
                       alt={item.name}
                       category={item.category}
                       className="w-12 h-12 rounded-btn shrink-0"

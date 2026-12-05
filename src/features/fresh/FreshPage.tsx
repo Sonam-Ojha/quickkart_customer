@@ -100,6 +100,7 @@ function FreshProductCard({ product }: { product: Product }) {
       <div className="relative w-full aspect-square rounded-lg overflow-hidden mb-2">
         <ProductImage
           src={product.img}
+          images={product.images}
           alt={product.name}
           category={product.category}
           className="w-full h-full"

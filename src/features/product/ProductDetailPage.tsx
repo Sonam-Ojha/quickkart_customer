@@ -76,10 +76,11 @@ export default function ProductDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[420px_1fr] gap-8 xl:gap-14 items-start">
 
         {/* ── Left: Product Image ── */}
-        <div className="sticky top-24">
+        <div className="lg:sticky lg:top-24">
           <div className="bg-white rounded-3xl border border-border p-8 aspect-square flex items-center justify-center shadow-sm overflow-hidden">
             <ProductImage
               src={product.img}
+              images={product.images}
               alt={product.name}
               category={product.category}
               className="w-full h-full rounded-2xl"

@@ -34,6 +34,7 @@ export default memo(function ProductCard({ product }: Props) {
       <div className="relative w-full aspect-square overflow-hidden cursor-pointer">
         <ProductImage
           src={product.img}
+          images={product.images}
           alt={product.name}
           category={product.category}
           className={`w-full h-full ${soldOut ? 'opacity-50' : ''}`}
