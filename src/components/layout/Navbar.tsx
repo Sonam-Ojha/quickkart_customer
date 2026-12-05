@@ -227,6 +227,7 @@ export default function Navbar() {
             <button
               type="button"
               onClick={openCart}
+              aria-label="Open cart"
               className="flex items-center gap-2 sm:gap-2.5 h-10 px-3.5 sm:px-5 bg-primaryOrange hover:bg-orangeDark text-white rounded-btn font-inter font-bold text-sm shadow-cta transition-colors whitespace-nowrap"
             >
               <div className="relative">

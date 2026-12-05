@@ -43,8 +43,9 @@ export default function AddressDetailsForm({ location, onSaved }: Props) {
     const line2 = landmark.trim() || undefined
     setSaving(true); setError('')
     try {
+      let addressId: number | undefined
       if (token) {
-        await api.post('/addresses', {
+        const { data } = await api.post<{ id: number }>('/addresses', {
           label:   type,
           line1,
           line2,
@@ -54,9 +55,12 @@ export default function AddressDetailsForm({ location, onSaved }: Props) {
           lng:     location.lng,
           phone:   phone.trim(),
         })
+        addressId = data.id
       }
       onSaved({
         ...location,
+        addressId,
+        addressUserId: user?.id != null ? String(user.id) : undefined,
         formattedAddress: [line1, line2].filter(Boolean).join(', '),
       })
     } catch (e: any) {

@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import {
   ArrowLeft, Plus, Minus, Trash2, ShoppingBag, CheckCircle,
   Clock, ChevronRight, ShieldCheck,
-  Banknote, CreditCard, Loader2,
+  Banknote, CreditCard, Loader2, MapPin,
 } from 'lucide-react'
 
 type PaymentMethod = 'cod' | 'razorpay'
@@ -41,6 +41,7 @@ export default function CartDrawer() {
   const savings    = useCartStore((s) => s.savings())
   const recordOrder = useOrderStore((s) => s.recordOrder)
   const setAuth     = useAuthStore((s) => s.setAuth)
+  const location    = useLocationStore((s) => s.current)
 
   const [success, setSuccess]           = useState(false)
   const [placedTotal, setPlacedTotal]   = useState(0)
@@ -63,6 +64,12 @@ export default function CartDrawer() {
   const itemList    = Object.values(items)
   const deliveryFee = subtotal >= FREE_DELIVERY ? 0 : DELIVERY_FEE
   const grandTotal  = subtotal + deliveryFee + HANDLING_CHARGE
+  const hasDeliveryLocation = location?.lat != null && location?.lng != null
+  const deliveryAddress = location && [
+    location.formattedAddress || location.area || location.label,
+    location.formattedAddress ? location.city : undefined,
+    location.pincode,
+  ].filter(Boolean).join(', ')
 
   useEffect(() => {
     if (!isOpen) return
@@ -70,7 +77,9 @@ export default function CartDrawer() {
     document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (showAuth && step === 'otp') setStep('input')
+      if (placing) return
+      if (locOpen) setLocOpen(false)
+      else if (showAuth && step === 'otp') setStep('input')
       else if (showAuth) setShowAuth(false)
       else close()
     }
@@ -79,7 +88,7 @@ export default function CartDrawer() {
       document.body.style.overflow = prev
       window.removeEventListener('keydown', onKey)
     }
-  }, [isOpen, close, showAuth, step])
+  }, [isOpen, close, showAuth, step, locOpen, placing])
 
   useEffect(() => {
     if (isOpen) {
@@ -92,6 +101,7 @@ export default function CartDrawer() {
     if (!isOpen) {
       setSuccess(false)
       setShowAuth(false)
+      setLocOpen(false)
       if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null }
     }
   }, [isOpen])
@@ -153,7 +163,12 @@ export default function CartDrawer() {
       setLocOpen(true)
       return
     }
-    const coords = { lat: cur.lat, lng: cur.lng }
+    const userId = useAuthStore.getState().user?.id
+    const delivery = {
+      lat: cur.lat,
+      lng: cur.lng,
+      address_id: userId != null && cur.addressUserId === String(userId) ? cur.addressId : undefined,
+    }
     setPlacing(true); setOtpError('')
 
     try {
@@ -163,13 +178,13 @@ export default function CartDrawer() {
           payment_method:  'cod',
           delivery_fee:    deliveryFee,
           handling_charge: HANDLING_CHARGE,
-          ...coords,
+          ...delivery,
         })
         handleOrderSuccess(placed?.id)
 
       } else {
         // Razorpay — create order → open checkout → verify
-        const { data: rzpData } = await api.post('/payments/razorpay/create', { items: orderItems, amount: grandTotal, ...coords })
+        const { data: rzpData } = await api.post('/payments/razorpay/create', { items: orderItems, amount: grandTotal, ...delivery })
 
         // Load Razorpay script if not already loaded
         if (!(window as any).Razorpay) {
@@ -199,7 +214,7 @@ export default function CartDrawer() {
                   items:               orderItems,
                   delivery_fee:        deliveryFee,
                   handling_charge:     HANDLING_CHARGE,
-                  ...coords,
+                  ...delivery,
                 })
                 handleOrderSuccess(verified?.id)
                 resolve()
@@ -275,7 +290,7 @@ export default function CartDrawer() {
 
   return (
     <>
-    <LocationModal open={locOpen} onClose={() => { setLocOpen(false); setOtpError('') }} />
+    <LocationModal open={locOpen} inCheckout onClose={() => { setLocOpen(false); setOtpError('') }} />
     <>
       {/* Backdrop */}
       <div
@@ -488,16 +503,17 @@ export default function CartDrawer() {
       </aside>
 
       {/* Mobile login modal */}
-      {showAuth && (
+      {showAuth && !locOpen && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setShowAuth(false)} />
+          <div className="absolute inset-0 bg-black/60" onClick={() => !placing && setShowAuth(false)} />
 
-          <div className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden animate-fade-in">
-            <div className="px-10 pt-4 pb-5">
+          <div role="dialog" aria-label={step === 'payment' ? 'Select payment' : 'Log in'} className="relative w-full max-w-xl max-h-[calc(100dvh-2rem)] bg-white rounded-2xl shadow-2xl overflow-y-auto animate-fade-in">
+            <div className="px-5 sm:px-10 pt-4 pb-5">
               <div className="relative flex flex-col items-center text-center">
                 <button
                   onClick={() => { if (step === 'otp') setStep('input'); else setShowAuth(false) }}
                   aria-label="Back"
+                  disabled={placing}
                   className="absolute left-0 top-3.5 w-9 h-9 flex items-center justify-center rounded-full hover:bg-inputFill transition-colors"
                 >
                   <ArrowLeft size={22} className="text-ink" />
@@ -535,7 +551,7 @@ export default function CartDrawer() {
                 <>
                   <div className="mt-4 space-y-2">
                     {PAYMENT_OPTS.map(opt => (
-                      <button key={opt.id} onClick={() => setPaymentMethod(opt.id)}
+                      <button key={opt.id} onClick={() => setPaymentMethod(opt.id)} disabled={placing}
                         className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-colors text-left ${
                           paymentMethod === opt.id ? 'border-primaryOrange bg-orangeTint' : 'border-border hover:border-primaryOrange/50'
                         }`}>
@@ -550,8 +566,21 @@ export default function CartDrawer() {
                       </button>
                     ))}
                   </div>
+                  <div className="mt-4 flex items-start gap-3 rounded-xl border border-border p-3">
+                    <MapPin size={18} className="shrink-0 text-primaryOrange" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-inter font-semibold text-sm text-ink">Delivery address</p>
+                      <p className="font-jakarta text-xs text-textSecondary mt-0.5 break-words">
+                        {hasDeliveryLocation ? deliveryAddress || 'Selected location' : 'Select a location to continue'}
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => setLocOpen(true)} disabled={placing}
+                      className="shrink-0 font-inter text-sm font-semibold text-primaryOrange hover:underline disabled:opacity-60">
+                      {hasDeliveryLocation ? 'Change' : 'Select'}
+                    </button>
+                  </div>
                   {otpError && <p className="mt-2 text-sm text-red-500 text-center">{otpError}</p>}
-                  <button onClick={placeOrder} disabled={placing}
+                  <button onClick={placeOrder} disabled={placing || !hasDeliveryLocation}
                     className="mt-5 w-full h-14 rounded-btn font-inter font-bold text-base bg-primaryOrange text-white shadow-cta hover:bg-orangeDark transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
                     {placing ? <><Loader2 size={18} className="animate-spin" /> Placing Order…</> : `Place Order · ₹${grandTotal.toFixed(0)}`}
                   </button>

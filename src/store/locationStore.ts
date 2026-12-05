@@ -19,6 +19,8 @@ export interface SavedLocation {
   state?: string
   country?: string
   formattedAddress?: string
+  addressId?: number
+  addressUserId?: string
 
   // ── Meta ──────────────────────────────────────────────────────────────────
   capturedAt?: number  // Date.now() when user confirmed

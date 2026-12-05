@@ -91,11 +91,12 @@ interface AccountAddress {
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
-interface Props { open: boolean; onClose: () => void }
+interface Props { open: boolean; onClose: () => void; inCheckout?: boolean }
 
-export default function LocationModal({ open, onClose }: Props) {
+export default function LocationModal({ open, onClose, inCheckout = false }: Props) {
   const { current, recents, setLocation } = useLocationStore()
   const token = useAuthStore((s) => s.token)
+  const userId = useAuthStore((s) => s.user?.id)
   // Logged-in users see the addresses saved on their account (from web or app)
   const [saved, setSaved] = useState<AccountAddress[]>([])
   useEffect(() => {
@@ -240,6 +241,8 @@ export default function LocationModal({ open, onClose }: Props) {
       lat:     Number.isFinite(lat) ? lat : undefined,
       lng:     Number.isFinite(lng) ? lng : undefined,
       formattedAddress: [a.line1, a.line2].filter(Boolean).join(', '),
+      addressId: a.id,
+      addressUserId: userId != null ? String(userId) : undefined,
       capturedAt: Date.now(),
     })
     onClose()
@@ -250,7 +253,7 @@ export default function LocationModal({ open, onClose }: Props) {
   const showConfirmCard = !!pending || gpsStatus.kind === 'requesting' || gpsStatus.kind === 'improving'
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center pt-10 sm:pt-16 px-4">
+    <div role="dialog" aria-label="Set delivery location" className={`fixed inset-0 ${inCheckout ? 'z-[90]' : 'z-[60]'} flex items-start justify-center pt-10 sm:pt-16 px-4`}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
 
       <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col"
@@ -273,7 +276,7 @@ export default function LocationModal({ open, onClose }: Props) {
               <p className="font-jakarta text-xs text-muted mt-0.5 truncate max-w-[260px]">{current.area}</p>
             )}
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full hover:bg-inputFill flex items-center justify-center transition-colors">
+          <button onClick={onClose} aria-label="Close delivery location" className="w-8 h-8 rounded-full hover:bg-inputFill flex items-center justify-center transition-colors">
             <X size={16} className="text-muted" />
           </button>
         </div>
