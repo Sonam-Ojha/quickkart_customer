@@ -40,8 +40,8 @@ export default function LoginPage() {
     setVerifying(true); setError('')
     try {
       const { data } = await api.post('/auth/otp-login', { mobile, otp })
-      if (data.isNewUser || !data.user?.name || !data.user?.email) {
-        // Name and email are both required, so anyone missing either finishes here.
+      if (data.isNewUser || !data.user?.name) {
+        // Only the name is required; email is optional and can be added here or later in Profile.
         setPendingAuth({ user: data.user, token: data.token })
         setName(data.user?.name ?? '')
         setEmail(data.user?.email ?? '')
@@ -59,15 +59,14 @@ export default function LoginPage() {
     const trimmed    = name.trim()
     const cleanEmail = email.trim().toLowerCase()
     if (!trimmed) { setError('Please enter your name'); return }
-    if (!cleanEmail) { setError('Please enter your email'); return }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) { setError('Enter a valid email address'); return }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) { setError('Enter a valid email address'); return }
     if (!pendingAuth) return
     setSavingName(true); setError('')
     try {
-      await api.put('/profile', { name: trimmed, email: cleanEmail }, {
+      await api.put('/profile', { name: trimmed, email: cleanEmail || null }, {
         headers: { Authorization: `Bearer ${pendingAuth.token}` },
       })
-      setAuth({ ...pendingAuth.user, name: trimmed, email: cleanEmail }, pendingAuth.token)
+      setAuth({ ...pendingAuth.user, name: trimmed, email: cleanEmail || undefined }, pendingAuth.token)
       navigate(redirectTo)
     } catch (e: any) {
       setError(e?.response?.data?.message ?? 'Failed to save your details')
@@ -111,7 +110,7 @@ export default function LoginPage() {
               <p className="font-jakarta text-xs text-muted mt-0.5">
                 {step === 'mobile' ? 'No password needed'
                 : step === 'otp'   ? 'Check your SMS'
-                :                    'We send order updates and bills to your email'}
+                :                    'Add your email to get bills by mail (optional)'}
               </p>
             </div>
           </div>
@@ -221,12 +220,12 @@ export default function LoginPage() {
                 value={email}
                 onChange={e => { setEmail(e.target.value); setError('') }}
                 onKeyDown={e => e.key === 'Enter' && saveName()}
-                placeholder="Enter your email address"
+                placeholder="Email address (optional)"
                 className="w-full h-12 bg-inputFill border border-border rounded-btn px-4 font-jakarta text-sm text-ink placeholder:text-muted outline-none focus:border-primaryOrange focus:bg-white transition-all"
               />
               <button
                 onClick={saveName}
-                disabled={savingName || !name.trim() || !email.trim()}
+                disabled={savingName || !name.trim()}
                 className="w-full h-12 bg-primaryOrange hover:bg-orangeDark text-white font-inter font-bold text-base rounded-btn flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
                 {savingName
