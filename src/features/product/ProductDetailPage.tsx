@@ -76,8 +76,8 @@ export default function ProductDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[420px_1fr] gap-8 xl:gap-14 items-start">
 
         {/* ── Left: Product Image ── */}
-        <div className="lg:sticky lg:top-24">
-          <div className="bg-white rounded-3xl border border-border p-8 aspect-square flex items-center justify-center shadow-sm overflow-hidden">
+        <div className="lg:[@media(min-height:760px)]:sticky lg:top-24">
+          <div className="bg-white rounded-3xl border border-border p-4 sm:p-8 aspect-square max-h-[45vh] sm:max-h-[60vh] mx-auto flex items-center justify-center shadow-sm overflow-hidden">
             <ProductImage
               src={product.img}
               images={product.images}

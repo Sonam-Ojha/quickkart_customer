@@ -61,6 +61,18 @@ export default function Navbar() {
     if (!location.pathname.includes('search')) setQ('')
   }, [location.pathname])
 
+  // Live search: show results while typing (debounced) instead of needing Enter.
+  useEffect(() => {
+    const term = q.trim()
+    if (!focused || term.length < 2) return
+    if (new URLSearchParams(location.search).get('q') === term && location.pathname.includes('search')) return
+    const t = setTimeout(() => {
+      navigate(`/search?q=${encodeURIComponent(term)}`, { replace: location.pathname.includes('search') })
+    }, 350)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, focused])
+
   // First visit without a location: offer the picker once per browser session.
   // It's optional — close it and browse; the address is asked for at checkout.
   useEffect(() => {
