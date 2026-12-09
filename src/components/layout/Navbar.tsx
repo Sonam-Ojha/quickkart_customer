@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { MapPin, MapPinOff, Search, ShoppingCart, ShoppingBag, ChevronDown, User, X, LogOut } from 'lucide-react'
+import { UtensilsCrossed, MapPin, MapPinOff, Search, ShoppingCart, ShoppingBag, ChevronDown, User, X, LogOut } from 'lucide-react'
+import api from '@/lib/api'
 import { useCartStore } from '@/store/cartStore'
 import { useCartUi } from '@/store/cartUiStore'
 import { useLoginUi } from '@/store/loginUiStore'
@@ -15,6 +16,7 @@ import { useFestivalTheme } from '@/features/festival/useFestivalTheme'
 export default function Navbar() {
   const navigate  = useNavigate()
   const location  = useLocation()
+  const [foodOn, setFoodOn] = useState(false)
   const count     = useCartStore((s) => s.count())
   const subtotal  = useCartStore((s) => s.subtotal())
   const openCart  = useCartUi((s) => s.open)
@@ -25,6 +27,10 @@ export default function Navbar() {
   const loc           = getLocation(locationState)
   const unavailable   = useIsUnavailable()
   const [locOpen, setLocOpen]     = useState(false)
+  useEffect(() => {
+    api.get('/food/status', { params: { lat: loc.lat, lng: loc.lng } })
+      .then(r => setFoodOn(!!r.data?.enabled)).catch(() => setFoodOn(false))
+  }, [loc.lat, loc.lng])
   const [q, setQ]                 = useState('')
   const [focused, setFocused]     = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -101,6 +107,12 @@ export default function Navbar() {
               <span className="text-deepTeal">pats</span>
             </span>
           </Link>
+
+          {foodOn && (
+            <Link to="/food" className="order-1 flex items-center gap-1 text-sm font-semibold text-ink hover:text-primaryOrange">
+              <UtensilsCrossed size={16} /><span className="hidden sm:inline">Food</span>
+            </Link>
+          )}
 
           {/* Separator */}
           <div className="order-2 h-9 w-px bg-border shrink-0 hidden lg:block" />

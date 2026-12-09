@@ -23,6 +23,8 @@ const OrdersPage        = lazy(() => import('@/features/orders/OrdersPage'))
 const OrderTrackingPage = lazy(() => import('@/features/orders/OrderTrackingPage'))
 const ProfilePage       = lazy(() => import('@/features/profile/ProfilePage'))
 const SupportPage       = lazy(() => import('@/features/support/SupportPage'))
+const FoodPage          = lazy(() => import('@/features/food/FoodPage'))
+const RestaurantMenuPage = lazy(() => import('@/features/food/RestaurantMenuPage'))
 const AddressesPage     = lazy(() => import('@/features/addresses/AddressesPage'))
 
 const PageLoader = () => (
@@ -59,6 +61,8 @@ export default function App() {
             <Route path="/profile"         element={<ProfilePage />} />
             <Route path="/info/:slug"      element={<InfoPage />} />
             <Route path="/support"         element={<SupportPage />} />
+            <Route path="/food"            element={<FoodPage />} />
+            <Route path="/food/:id"        element={<RestaurantMenuPage />} />
             <Route path="/addresses"       element={<AddressesPage />} />
           </Route>
         </Routes>
