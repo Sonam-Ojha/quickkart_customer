@@ -77,6 +77,12 @@ export default function OrderTrackingPage() {
   const navigate   = useNavigate()
   const [order, setOrder]             = useState<any>(null)
   const [loading, setLoading]         = useState(true)
+  const [posters, setPosters]         = useState<{ id: number; img: string; title?: string; ctaLink?: string | null }[]>([])
+  useEffect(() => {
+    api.get('/banners', { params: { section: 'order_tracking', platform: 'web' } })
+      .then(r => setPosters(Array.isArray(r.data) ? r.data : []))
+      .catch(() => {})
+  }, [])
   const [error, setError]             = useState('')
   const [cancelling, setCancelling]   = useState(false)
   const [showCancel, setShowCancel]   = useState(false)
@@ -405,6 +411,16 @@ export default function OrderTrackingPage() {
           </div>
         </div>
       )}
+
+      {/* Promotional posters (set by super admin) */}
+      {posters.map(b => {
+        const img = <img src={b.img} alt={b.title || 'Promotion'} className="w-full rounded-2xl object-cover" loading="lazy" />
+        return (
+          <div key={b.id} className="mb-4">
+            {b.ctaLink ? <a href={b.ctaLink} target="_blank" rel="noopener noreferrer">{img}</a> : img}
+          </div>
+        )
+      })}
 
       {/* Order items */}
       <div className="bg-white rounded-2xl border border-border p-4 mb-4">
